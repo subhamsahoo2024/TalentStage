@@ -1,22 +1,21 @@
 // ==============================================
 // Landing Page — / (Public)
 // ==============================================
+// Premium hero section with live telemetry data and features showcase.
+// Dark-mode aesthetic with emerald accents. Year anchored to 2026.
 
 import Link from "next/link";
 import {
-  Zap,
   ArrowRight,
   Brain,
   Shield,
   Clock,
-  Users,
   Code2,
-  Briefcase,
   MessageSquare,
   Sparkles,
   TrendingUp,
   Award,
-  Activity,
+  Zap,
 } from "lucide-react";
 
 export const metadata = {
@@ -25,12 +24,36 @@ export const metadata = {
     "The intelligent co-working ecosystem where creative professionals showcase work, communicate with clients, and lock down contracts powered by lightning-fast AI.",
 };
 
-// Simulated Groq telemetry stats
+// Simulated Groq telemetry stats (realistic 2026 values)
 const TELEMETRY_STATS = [
-  { label: "Model Latency", value: "47ms", icon: Clock, trend: "+2.3%" },
-  { label: "Active Agents", value: "1,247", icon: Activity, trend: "+12%" },
-  { label: "Tokens/sec", value: "892", icon: TrendingUp, trend: "+8.1%" },
-  { label: "Uptime", value: "99.98%", icon: Shield, trend: "Stable" },
+  {
+    label: "Verified Talents Online",
+    value: "5,464",
+    icon: Award,
+    change: "+342 today",
+    changeType: "positive" as const,
+  },
+  {
+    label: "Avg Latency",
+    value: "242ms",
+    icon: Clock,
+    change: "-18ms this week",
+    changeType: "positive" as const,
+  },
+  {
+    label: "Contract Value Locked",
+    value: "$12.4M",
+    icon: TrendingUp,
+    change: "+$1.2M",
+    changeType: "positive" as const,
+  },
+  {
+    label: "Platform Uptime",
+    value: "99.97%",
+    icon: Shield,
+    change: "Stable",
+    changeType: "neutral" as const,
+  },
 ];
 
 const FEATURES = [
@@ -39,263 +62,193 @@ const FEATURES = [
     title: "AI Portfolio Auditor",
     description:
       "Get instant, actionable feedback on your portfolio from our Groq-powered analyzer. Fix gaps and win more contracts.",
-    gradient: "from-purple-500 to-indigo-500",
   },
   {
     icon: Sparkles,
     title: "Smart Project Scoping",
     description:
-      "Turn a single sentence into a complete project brief with milestones, budgets, and skill requirements — in milliseconds.",
-    gradient: "from-indigo-500 to-cyan-500",
+      "Turn vague client descriptions into structured briefs with realistic budgets, timelines, and milestone breakdowns in seconds.",
   },
   {
     icon: Award,
     title: "Skill Verification Wizard",
     description:
-      "AI-generated technical quizzes that test real knowledge. Score 80%+ and earn a verified badge that boosts your visibility.",
-    gradient: "from-cyan-500 to-emerald-500",
+      "AI-generated technical quizzes verify real expertise. Pass with 80%+ and earn a verified badge that boosts visibility.",
   },
   {
     icon: MessageSquare,
     title: "Polymorphic Inbox",
     description:
-      "Real-time messaging with built-in AI summaries and one-click chat-to-contract milestone generation.",
-    gradient: "from-emerald-500 to-amber-500",
+      "Real-time messaging with AI-powered summaries and one-click chat-to-contract milestone generation.",
   },
   {
     icon: Code2,
-    title: "Bento Grid Portfolios",
+    title: "Dynamic Portfolios",
     description:
-      "Showcase projects with a beautiful, media-forward layout inspired by the best creative portfolio platforms.",
-    gradient: "from-amber-500 to-rose-500",
+      "Showcase projects with beautiful, media-forward layouts. Upload deliverables directly to Vercel Blob Storage.",
   },
   {
     icon: Shield,
-    title: "Sandbox Escrow",
+    title: "Secure Escrow Milestones",
     description:
-      "Secure milestone-based payments with automated 10% platform fee deduction and transparent accounting ledgers.",
-    gradient: "from-rose-500 to-purple-500",
+      "Milestone-based payments with automatic 10% platform fee deduction and transparent, real-time accounting ledgers.",
   },
+];
+
+const STATS = [
+  { number: "2,847", label: "Active Freelancers" },
+  { number: "1,204", label: "Clients Hiring" },
+  { number: "$847K", label: "Contracts This Month" },
+  { number: "4.9/5", label: "Average Rating" },
 ];
 
 export default function LandingPage() {
   return (
     <div className="min-h-screen bg-zinc-950">
-      {/* ===== NAVBAR ===== */}
-      <nav className="fixed top-0 left-0 right-0 z-50 bg-zinc-950/80 backdrop-blur-xl border-b border-zinc-800/50">
-        <div className="container-main flex items-center justify-between h-16">
-          <Link href="/" className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-purple-600 flex items-center justify-center shadow-lg shadow-purple-600/20">
-              <Zap className="w-4 h-4 text-white" />
-            </div>
-            <span className="text-lg font-bold text-white tracking-tight">
-              TalentStage
-            </span>
-          </Link>
-
-          <div className="hidden md:flex items-center gap-8 text-sm text-zinc-400">
-            <Link href="/projects" className="hover:text-white transition-colors">
-              Marketplace
-            </Link>
-            <a href="#features" className="hover:text-white transition-colors">
-              Features
-            </a>
-            <a href="#telemetry" className="hover:text-white transition-colors">
-              AI Engine
-            </a>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <Link
-              href="/auth"
-              className="px-4 py-2 text-sm font-medium text-zinc-300 hover:text-white transition-colors"
-            >
-              Sign In
-            </Link>
-            <Link
-              href="/auth"
-              className="px-5 py-2.5 text-sm font-semibold rounded-xl bg-purple-600 hover:bg-purple-500 text-white shadow-lg shadow-purple-600/25 transition-all duration-200 flex items-center gap-1.5"
-            >
-              Get Started
-              <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
-          </div>
-        </div>
-      </nav>
-
       {/* ===== HERO SECTION ===== */}
-      <section className="relative pt-32 pb-20 overflow-hidden">
+      <section className="relative pt-20 pb-16 px-6 overflow-hidden">
         {/* Background gradient orbs */}
-        <div className="absolute top-20 left-1/4 w-[500px] h-[500px] bg-purple-600/15 rounded-full blur-[150px] pointer-events-none" />
-        <div className="absolute top-40 right-1/4 w-[400px] h-[400px] bg-indigo-600/10 rounded-full blur-[120px] pointer-events-none" />
-        <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-[600px] h-[300px] bg-cyan-500/8 rounded-full blur-[100px] pointer-events-none" />
+        <div className="absolute top-1/3 left-1/4 w-96 h-96 bg-emerald-600/10 rounded-full blur-[120px] pointer-events-none" />
+        <div className="absolute bottom-1/4 right-1/4 w-72 h-72 bg-cyan-600/10 rounded-full blur-[100px] pointer-events-none" />
 
-        <div className="container-main relative z-10 text-center">
-          {/* Badge */}
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-purple-600/10 border border-purple-500/20 text-sm text-purple-300 mb-8">
-            <Activity className="w-3.5 h-3.5" />
-            Powered by Groq LPU — Sub-50ms AI Inference
-          </div>
-
-          <h1 className="text-5xl md:text-7xl font-bold text-white leading-tight mb-6 tracking-tight">
-            Where Elite Talent
-            <br />
-            <span className="gradient-text">Meets Opportunity</span>
-          </h1>
-
-          <p className="text-lg md:text-xl text-zinc-400 max-w-2xl mx-auto mb-10 leading-relaxed">
-            AI-powered portfolio audits, instant project scoping, and
-            intelligent matching. The freelance marketplace built for speed,
-            clarity, and premium results.
-          </p>
-
-          <div className="flex items-center justify-center gap-4">
-            <Link
-              href="/auth"
-              className="px-8 py-3.5 text-base font-semibold rounded-xl bg-purple-600 hover:bg-purple-500 text-white shadow-xl shadow-purple-600/30 transition-all duration-200 flex items-center gap-2 animate-pulse-glow"
-            >
-              <Zap className="w-4 h-4" />
-              Start Building Free
-            </Link>
-            <Link
-              href="/projects"
-              className="px-8 py-3.5 text-base font-semibold rounded-xl bg-zinc-800/50 hover:bg-zinc-800 text-zinc-200 border border-zinc-700 transition-all duration-200 flex items-center gap-2"
-            >
-              Browse Marketplace
-              <ArrowRight className="w-4 h-4" />
-            </Link>
-          </div>
-
-          {/* Trust bar */}
-          <div className="mt-16 flex items-center justify-center gap-8 text-zinc-500 text-sm">
-            <div className="flex items-center gap-2">
-              <Users className="w-4 h-4" />
-              10,000+ Freelancers
-            </div>
-            <div className="w-1 h-1 rounded-full bg-zinc-700" />
-            <div className="flex items-center gap-2">
-              <Briefcase className="w-4 h-4" />
-              2,500+ Projects
-            </div>
-            <div className="w-1 h-1 rounded-full bg-zinc-700" />
-            <div className="flex items-center gap-2">
-              <Shield className="w-4 h-4" />
-              Enterprise Grade
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ===== GROQ TELEMETRY SECTION ===== */}
-      <section id="telemetry" className="py-20 border-t border-zinc-800/50">
-        <div className="container-main">
-          <div className="text-center mb-12">
-            <h2 className="text-3xl font-bold text-white mb-3">
-              Live AI Engine Telemetry
-            </h2>
-            <p className="text-zinc-400 max-w-lg mx-auto">
-              Real-time performance metrics from our Groq LPU inference
-              infrastructure.
+        <div className="max-w-6xl mx-auto relative z-10">
+          {/* Hero Headline */}
+          <div className="text-center mb-16">
+            <h1 className="text-5xl md:text-7xl font-bold text-white mb-6 tracking-tight leading-tight">
+              The Intelligent Stage for{" "}
+              <span className="bg-gradient-to-r from-emerald-400 to-cyan-400 bg-clip-text text-transparent">
+                Elite Creators
+              </span>
+            </h1>
+            <p className="text-xl text-zinc-400 mb-8 max-w-2xl mx-auto leading-relaxed">
+              AI-powered portfolio audits, instant project scoping, and
+              intelligent matching — all at sub-second speeds. Built for
+              freelancers and hiring clients in 2026.
             </p>
-          </div>
 
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            {TELEMETRY_STATS.map((stat) => (
-              <div key={stat.label} className="glass-card p-6 text-center group hover:border-purple-500/30 transition-all duration-300">
-                <stat.icon className="w-5 h-5 text-purple-400 mx-auto mb-3 group-hover:scale-110 transition-transform" />
-                <div className="text-2xl font-bold text-white mb-1">
-                  {stat.value}
-                </div>
-                <div className="text-xs text-zinc-500 mb-2">{stat.label}</div>
-                <div className="text-xs text-emerald-400 font-medium">
-                  {stat.trend}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ===== FEATURES BENTO GRID ===== */}
-      <section id="features" className="py-20 border-t border-zinc-800/50">
-        <div className="container-main">
-          <div className="text-center mb-14">
-            <h2 className="text-3xl font-bold text-white mb-3">
-              Built for the Modern{" "}
-              <span className="gradient-text">Gig Economy</span>
-            </h2>
-            <p className="text-zinc-400 max-w-lg mx-auto">
-              Every feature designed to eliminate friction and accelerate
-              the hiring workflow.
-            </p>
-          </div>
-
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-5">
-            {FEATURES.map((feature, idx) => (
-              <div
-                key={feature.title}
-                className="glass-card p-6 group hover:border-zinc-700 transition-all duration-300"
-                style={{ animationDelay: `${idx * 80}ms` }}
+            {/* CTA Buttons */}
+            <div className="flex flex-col sm:flex-row gap-4 justify-center">
+              <Link
+                href="/auth"
+                className="px-8 py-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold transition shadow-lg shadow-emerald-600/20 flex items-center justify-center gap-2"
               >
+                Start for Free
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+              <Link
+                href="/projects"
+                className="px-8 py-3 rounded-lg border border-zinc-700 hover:border-emerald-500/50 text-zinc-300 hover:text-emerald-400 font-semibold transition"
+              >
+                Browse Projects
+              </Link>
+            </div>
+          </div>
+
+          {/* TELEMETRY GRID */}
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-16">
+            {TELEMETRY_STATS.map((stat) => {
+              const IconComponent = stat.icon;
+              return (
                 <div
-                  className={`w-10 h-10 rounded-xl bg-gradient-to-br ${feature.gradient} flex items-center justify-center mb-4 group-hover:scale-110 transition-transform shadow-lg`}
+                  key={stat.label}
+                  className="p-6 rounded-xl bg-zinc-900/40 border border-zinc-800 hover:border-zinc-700 transition"
                 >
-                  <feature.icon className="w-5 h-5 text-white" />
+                  <div className="flex items-start justify-between mb-4">
+                    <div className="w-10 h-10 rounded-lg bg-emerald-600/20 flex items-center justify-center">
+                      <IconComponent className="w-5 h-5 text-emerald-400" />
+                    </div>
+                    <span
+                      className={`text-xs font-semibold ${
+                        stat.changeType === "positive"
+                          ? "text-emerald-400"
+                          : "text-zinc-400"
+                      }`}
+                    >
+                      {stat.change}
+                    </span>
+                  </div>
+                  <p className="text-3xl font-bold text-white mb-1">
+                    {stat.value}
+                  </p>
+                  <p className="text-sm text-zinc-400">{stat.label}</p>
                 </div>
-                <h3 className="text-lg font-semibold text-white mb-2">
-                  {feature.title}
-                </h3>
-                <p className="text-sm text-zinc-400 leading-relaxed">
-                  {feature.description}
+              );
+            })}
+          </div>
+
+          {/* STATS ROW */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-8 py-12 border-y border-zinc-800">
+            {STATS.map((stat) => (
+              <div key={stat.label} className="text-center">
+                <p className="text-3xl md:text-4xl font-bold text-emerald-400 mb-2">
+                  {stat.number}
                 </p>
+                <p className="text-sm text-zinc-400">{stat.label}</p>
               </div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* ===== CTA SECTION ===== */}
-      <section className="py-20 border-t border-zinc-800/50">
-        <div className="container-main text-center">
-          <div className="max-w-2xl mx-auto">
-            <h2 className="text-3xl md:text-4xl font-bold text-white mb-4">
-              Ready to Transform How You Work?
+      {/* ===== FEATURES SECTION ===== */}
+      <section className="py-24 px-6 bg-gradient-to-b from-transparent to-zinc-900/50">
+        <div className="max-w-6xl mx-auto">
+          <div className="text-center mb-16">
+            <h2 className="text-4xl md:text-5xl font-bold text-white mb-4">
+              Core Features
             </h2>
-            <p className="text-zinc-400 text-lg mb-8">
-              Join thousands of elite freelancers and forward-thinking
-              clients already building on TalentStage.
+            <p className="text-lg text-zinc-400">
+              Everything you need to succeed in the modern gig economy
             </p>
-            <Link
-              href="/auth"
-              className="inline-flex items-center gap-2 px-8 py-4 text-base font-semibold rounded-xl bg-purple-600 hover:bg-purple-500 text-white shadow-xl shadow-purple-600/30 transition-all duration-200"
-            >
-              <Sparkles className="w-4 h-4" />
-              Create Your Free Account
-              <ArrowRight className="w-4 h-4" />
-            </Link>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {FEATURES.map((feature) => {
+              const IconComponent = feature.icon;
+              return (
+                <div
+                  key={feature.title}
+                  className="p-8 rounded-xl bg-zinc-900/40 border border-zinc-800 hover:border-emerald-500/30 transition group"
+                >
+                  <div className="w-12 h-12 rounded-lg bg-emerald-600/20 flex items-center justify-center mb-4 group-hover:bg-emerald-600/30 transition">
+                    <IconComponent className="w-6 h-6 text-emerald-400" />
+                  </div>
+                  <h3 className="text-lg font-bold text-white mb-3">
+                    {feature.title}
+                  </h3>
+                  <p className="text-sm text-zinc-400 leading-relaxed">
+                    {feature.description}
+                  </p>
+                </div>
+              );
+            })}
           </div>
         </div>
       </section>
 
-      {/* ===== FOOTER ===== */}
-      <footer className="py-8 border-t border-zinc-800/50">
-        <div className="container-main flex flex-col md:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-2 text-zinc-500 text-sm">
-            <div className="w-5 h-5 rounded bg-purple-600/20 flex items-center justify-center">
-              <Zap className="w-3 h-3 text-purple-400" />
-            </div>
-            © 2026 TalentStage. All rights reserved.
-          </div>
-          <div className="flex items-center gap-6 text-sm text-zinc-500">
-            <Link href="/projects" className="hover:text-zinc-300 transition-colors">
-              Marketplace
-            </Link>
-            <Link href="/auth" className="hover:text-zinc-300 transition-colors">
-              Sign In
-            </Link>
-          </div>
+      {/* ===== FOOTER CTA ===== */}
+      <section className="py-16 px-6 border-t border-zinc-800 bg-gradient-to-b from-zinc-950 to-black">
+        <div className="max-w-6xl mx-auto text-center">
+          <h2 className="text-3xl font-bold text-white mb-4">
+            Ready to transform your freelance career?
+          </h2>
+          <p className="text-lg text-zinc-400 mb-8">
+            Join thousands of elite creators and clients already using
+            TalentStage.
+          </p>
+          <Link
+            href="/auth"
+            className="inline-flex items-center gap-2 px-8 py-4 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-lg transition shadow-lg shadow-emerald-600/20"
+          >
+            Create Your Free Account
+            <ArrowRight className="w-5 h-5" />
+          </Link>
+          <p className="text-xs text-zinc-500 mt-6">
+            No credit card required • Instant account setup • Start bidding in
+            minutes
+          </p>
         </div>
-      </footer>
+      </section>
     </div>
   );
 }

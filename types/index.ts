@@ -2,50 +2,75 @@
 // TalentStage — Shared TypeScript Interfaces
 // ==============================================
 
+import { ObjectId } from "mongodb";
+
 export type RoleSelection = "FREELANCER" | "CLIENT" | "BOTH";
 
-export type ContractStatus = "PENDING" | "ACTIVE" | "COMPLETED" | "CANCELLED";
+export type ContractStatus =
+  | "ACTIVE"
+  | "REVISION_PENDING"
+  | "COMPLETED"
+  | "DISPUTED";
 
 export type MilestoneStatus =
-  | "NOT_STARTED"
-  | "IN_PROGRESS"
+  | "PENDING"
   | "PENDING_APPROVAL"
-  | "APPROVED";
+  | "APPROVED"
+  | "REVISION_PENDING"
+  | "COMPLETED";
 
-export type ProposalStatus = "PENDING" | "ACCEPTED" | "REJECTED";
+export type ProposalStatus =
+  | "SUBMITTED"
+  | "UNDER_REVIEW"
+  | "ACCEPTED"
+  | "REJECTED";
 
 // ---------- User & Profile ----------
 
 export interface UserProfile {
-  id: string;
+  _id?: ObjectId;
   email: string;
+  hashedPassword: string;
   fullName: string;
   roleSelection: RoleSelection;
-  bio: string | null;
-  hourlyRate: number | null;
+  bio: string;
+  hourlyRate: number;
   skills: string[];
-  verifiedSkills: string[];
-  avatarUrl: string | null;
+  verifiedSkills: string[]; // Only skills with verified quiz completion
+  profilePictureUrl?: string;
   isPro: boolean;
   walletBalance: number;
-  bookmarkedFreelancers: string[];
+  bookmarkedFreelancers?: string[];
   onboardingComplete: boolean;
   createdAt: Date;
   updatedAt: Date;
+
+  // Freelancer-specific
+  totalEarnings?: number;
+  completedProjects?: number;
+  averageRating?: number;
+
+  // Client-specific
+  companyName?: string;
+  companyUrl?: string;
+  bookmarkedTalentIds?: ObjectId[];
+
+  // Both
+  jobIds?: ObjectId[]; // Job postings if CLIENT
 }
 
 // ---------- Job / Project ----------
 
 export interface Job {
-  id: string;
-  clientId: string;
+  _id?: ObjectId;
+  clientId: ObjectId;
   title: string;
   description: string;
   skillsRequired: string[];
-  budgetMin: number;
-  budgetMax: number;
-  timelineDays: number;
-  status: "OPEN" | "IN_PROGRESS" | "CLOSED";
+  budgetType: "FIXED" | "HOURLY";
+  budgetLimit: number;
+  status: "OPEN" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
+  deadline: Date;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -53,15 +78,19 @@ export interface Job {
 // ---------- Proposal ----------
 
 export interface Proposal {
-  id: string;
-  jobId: string;
-  freelancerId: string;
-  coverLetter: string;
-  bidAmount: number;
-  estimatedDays: number;
+  _id?: ObjectId;
+  jobId: ObjectId;
+  freelancerId: ObjectId;
+  proposalText: string;
+  quotedPrice: number;
+  completionDays: number;
   status: ProposalStatus;
-  aiScores: AIEvaluationScores | null;
+  aiRelevance: number; // 0-100
+  aiClarity: number; // 0-100
+  aiValue: number; // 0-100
+  aiJustification: string;
   createdAt: Date;
+  updatedAt: Date;
 }
 
 export interface AIEvaluationScores {
@@ -73,69 +102,94 @@ export interface AIEvaluationScores {
 
 // ---------- Contract & Milestones ----------
 
-export interface Contract {
-  id: string;
-  jobId: string;
-  clientId: string;
-  freelancerId: string;
-  totalAmount: number;
-  status: ContractStatus;
-  milestones: Milestone[];
-  createdAt: Date;
-  updatedAt: Date;
-}
-
 export interface Milestone {
   id: string;
+  stepIndex: number;
   title: string;
   description: string;
   amount: number;
   status: MilestoneStatus;
-  deliverableUrl: string | null;
-  dueDate: string | null;
+  deliverableUrl?: string | null;
+  dueDate?: string | null;
+  submittedAt?: Date;
+  approvedAt?: Date;
+}
+
+export interface Contract {
+  _id?: ObjectId;
+  jobId: ObjectId;
+  clientId: ObjectId;
+  freelancerId: ObjectId;
+  totalAmount: number;
+  status: ContractStatus;
+  milestones: Milestone[];
+  escrowAmount: number;
+  platformFeePercentage: number;
+  createdAt: Date;
+  updatedAt: Date;
 }
 
 // ---------- Messaging ----------
 
-export interface Conversation {
-  id: string;
-  participantIds: string[];
-  lastMessage: string | null;
-  lastMessageAt: Date | null;
+export interface MessageThread {
+  _id?: ObjectId;
+  participants: ObjectId[];
+  contractId?: ObjectId;
+  lastMessage?: string;
+  lastMessageAt?: Date;
   createdAt: Date;
+  updatedAt: Date;
 }
 
 export interface Message {
-  id: string;
-  conversationId: string;
-  senderId: string;
+  _id?: ObjectId;
+  threadId: ObjectId;
+  senderId: ObjectId;
+  recipientId: ObjectId;
   content: string;
+  isSystemMessage: boolean;
+  attachmentUrl?: string;
   createdAt: Date;
+  readAt?: Date;
 }
 
 // ---------- Groq AI Responses ----------
 
 export interface PortfolioAuditResult {
-  errors: {
-    type: "CRITICAL" | "WARNING";
-    message: string;
+  warnings: string[];
+  suggestions: string[];
+  completenessScore: number; // 0-100
+  missingDeployLinks: boolean;
+  missingProjects: boolean;
+}
+
+export interface ProjectScopingOutput {
+  title: string;
+  description: string;
+  skillTags: string[];
+  estimatedBudget: number;
+  milestones: {
+    title: string;
+    description: string;
+    estimatedDays: number;
   }[];
 }
 
-export interface ScopedProject {
-  title: string;
-  description: string;
-  skillsRequired: string[];
-  recommendedBudgetMin: number;
-  recommendedBudgetMax: number;
-  timelineDays: number;
-}
-
 export interface QuizQuestion {
-  id: number;
+  id: string;
   question: string;
   options: string[];
-  correctAnswer: number;
+  correctIndex: number;
+}
+
+export interface SkillQuizResult {
+  skillName: string;
+  userId: ObjectId;
+  score: number; // 0-100
+  totalQuestions: number;
+  correctAnswers: number;
+  passed: boolean;
+  completedAt: Date;
 }
 
 export interface ChatInsight {
@@ -146,11 +200,13 @@ export interface ChatInsight {
 // ---------- Ledger ----------
 
 export interface LedgerEntry {
-  milestoneId: string;
-  milestoneTitle: string;
-  contractId: string;
-  grossAmount: number;
-  platformFee: number;
-  netPayout: number;
-  completedAt: Date;
+  _id?: ObjectId;
+  freelancerId: ObjectId;
+  type: "EARNING" | "WITHDRAWAL" | "PLATFORM_FEE" | "REFUND";
+  amount: number;
+  description: string;
+  contractId?: ObjectId;
+  milestoneIndex?: number;
+  balanceAfter: number;
+  createdAt: Date;
 }

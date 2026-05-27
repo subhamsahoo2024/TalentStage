@@ -3,9 +3,11 @@
 // ==============================================
 
 import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { getCollection } from "@/lib/mongodb";
 import { redirect } from "next/navigation";
+import { ObjectId } from "mongodb";
 import SettingsClient from "@/components/settings-client";
+import type { UserProfile } from "@/types";
 
 export const metadata = {
   title: "Settings — TalentStage Dashboard",
@@ -15,8 +17,9 @@ export default async function SettingsPage() {
   const session = await auth();
   if (!session?.user) redirect("/auth");
 
-  const profile = await prisma.profile.findUnique({
-    where: { userId: session.user.id },
+  const profilesCollection = await getCollection<UserProfile>("profiles");
+  const profile = await profilesCollection.findOne({
+    _id: new ObjectId(session.user.id),
   });
   if (!profile) redirect("/auth/onboarding");
 

@@ -31,7 +31,7 @@ interface QuizWizardProps {
 export default function QuizWizard({ skill, onClose }: QuizWizardProps) {
   const [questions, setQuestions] = useState<QuizQuestion[]>([]);
   const [currentIdx, setCurrentIdx] = useState(0);
-  const [answers, setAnswers] = useState<Record<number, number>>({});
+  const [answers, setAnswers] = useState<Record<string, number>>({});
   const [phase, setPhase] = useState<"loading" | "quiz" | "result">("loading");
   const [score, setScore] = useState(0);
   const [badgeResult, setBadgeResult] = useState<{
@@ -54,7 +54,7 @@ export default function QuizWizard({ skill, onClose }: QuizWizardProps) {
     });
   });
 
-  function selectAnswer(questionId: number, answerIdx: number) {
+  function selectAnswer(questionId: string, answerIdx: number) {
     setAnswers((prev) => ({ ...prev, [questionId]: answerIdx }));
   }
 
@@ -65,7 +65,7 @@ export default function QuizWizard({ skill, onClose }: QuizWizardProps) {
       // Calculate score
       let correct = 0;
       for (const q of questions) {
-        if (answers[q.id] === q.correctAnswer) correct++;
+        if (answers[q.id] === q.correctIndex) correct++;
       }
       const pct = Math.round((correct / questions.length) * 100);
       setScore(pct);
@@ -125,7 +125,7 @@ export default function QuizWizard({ skill, onClose }: QuizWizardProps) {
                         ? "bg-purple-500 w-6"
                         : i < currentIdx
                           ? "bg-purple-500/40"
-                          : "bg-zinc-700"
+                          : "bg-zinc-700",
                     )}
                   />
                 ))}
@@ -147,7 +147,7 @@ export default function QuizWizard({ skill, onClose }: QuizWizardProps) {
                     "w-full text-left p-4 rounded-xl border transition-all duration-200",
                     answers[currentQ.id] === idx
                       ? "border-purple-500/50 bg-purple-600/15 text-white"
-                      : "border-zinc-800 bg-zinc-900/40 text-zinc-300 hover:border-zinc-700 hover:bg-zinc-900/60"
+                      : "border-zinc-800 bg-zinc-900/40 text-zinc-300 hover:border-zinc-700 hover:bg-zinc-900/60",
                   )}
                 >
                   <div className="flex items-center gap-3">
@@ -156,7 +156,7 @@ export default function QuizWizard({ skill, onClose }: QuizWizardProps) {
                         "w-7 h-7 rounded-full flex items-center justify-center text-xs font-semibold flex-shrink-0",
                         answers[currentQ.id] === idx
                           ? "bg-purple-600 text-white"
-                          : "bg-zinc-800 text-zinc-400"
+                          : "bg-zinc-800 text-zinc-400",
                       )}
                     >
                       {String.fromCharCode(65 + idx)}
@@ -174,7 +174,7 @@ export default function QuizWizard({ skill, onClose }: QuizWizardProps) {
               className={cn(
                 "w-full py-3.5 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 transition-all",
                 "bg-purple-600 hover:bg-purple-500 text-white shadow-lg shadow-purple-600/25",
-                "disabled:opacity-30 disabled:cursor-not-allowed"
+                "disabled:opacity-30 disabled:cursor-not-allowed",
               )}
             >
               {currentIdx === questions.length - 1 ? (
@@ -231,7 +231,7 @@ export default function QuizWizard({ skill, onClose }: QuizWizardProps) {
                   "p-4 rounded-xl text-sm mb-6 animate-fade-in",
                   badgeResult.success
                     ? "bg-emerald-500/10 border border-emerald-500/20 text-emerald-400"
-                    : "bg-zinc-900 border border-zinc-800 text-zinc-400"
+                    : "bg-zinc-900 border border-zinc-800 text-zinc-400",
                 )}
               >
                 <div className="flex items-center gap-2 justify-center">

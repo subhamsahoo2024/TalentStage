@@ -3,9 +3,10 @@
 // ==============================================
 
 import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { getCollection } from "@/lib/mongodb";
 import { redirect } from "next/navigation";
-import DashboardShell from "@/components/dashboard-shell";
+import { ObjectId } from "mongodb";
+import type { UserProfile } from "@/types";
 
 export default async function InboxLayout({
   children,
@@ -15,24 +16,14 @@ export default async function InboxLayout({
   const session = await auth();
   if (!session?.user) redirect("/auth");
 
-  const profile = await prisma.profile.findUnique({
-    where: { userId: session.user.id },
+  const profilesCollection = await getCollection<UserProfile>("profiles");
+  const profile = await profilesCollection.findOne({
+    _id: new ObjectId(session.user.id),
   });
 
   if (!profile || !profile.onboardingComplete) {
     redirect("/auth/onboarding");
   }
 
-  return (
-    <DashboardShell
-      userId={session.user.id}
-      userEmail={session.user.email}
-      fullName={profile.fullName}
-      roleSelection={profile.roleSelection}
-      avatarUrl={profile.avatarUrl}
-      isPro={profile.isPro}
-    >
-      {children}
-    </DashboardShell>
-  );
+  return <>{children}</>;
 }

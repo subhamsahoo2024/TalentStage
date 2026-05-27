@@ -4,15 +4,21 @@
 
 "use server";
 
-import { prisma } from "@/lib/prisma";
+import { getCollection } from "@/lib/mongodb";
 import { groq, MODELS } from "@/lib/groq";
 import { auth } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
+import { ObjectId } from "mongodb";
 import type {
   PortfolioAuditResult,
-  ScopedProject,
+  ProjectScopingOutput,
   QuizQuestion,
   AIEvaluationScores,
+  UserProfile,
+  Job,
+  Proposal,
+  Contract,
+  Milestone,
 } from "@/types";
 
 // ---------- Portfolio Auditor ----------
@@ -20,7 +26,7 @@ import type {
 export async function auditPortfolioAction(
   bio: string,
   skills: string[],
-  projectSummaries: string[]
+  projectSummaries: string[],
 ) {
   const session = await auth();
   if (!session?.user) throw new Error("Unauthorized");
@@ -51,7 +57,36 @@ Projects: ${projectSummaries.length > 0 ? projectSummaries.join("\n---\n") : "No
   const content = response.choices[0]?.message?.content;
   if (!content) throw new Error("No response from AI");
 
-  return JSON.parse(content) as PortfolioAuditResult;
+  const payload = JSON.parse(content) as {
+    errors?: { type?: string; message?: string }[];
+    warnings?: string[];
+    suggestions?: string[];
+    completenessScore?: number;
+    missingDeployLinks?: boolean;
+    missingProjects?: boolean;
+  };
+
+  const errorItems = Array.isArray(payload.errors) ? payload.errors : [];
+  const warnings = Array.isArray(payload.warnings)
+    ? payload.warnings
+    : errorItems
+        .filter((item) => item.type === "CRITICAL")
+        .map((item) => item.message)
+        .filter((item): item is string => Boolean(item));
+  const suggestions = Array.isArray(payload.suggestions)
+    ? payload.suggestions
+    : errorItems
+        .filter((item) => item.type === "WARNING")
+        .map((item) => item.message)
+        .filter((item): item is string => Boolean(item));
+
+  return {
+    warnings,
+    suggestions,
+    completenessScore: payload.completenessScore ?? 0,
+    missingDeployLinks: payload.missingDeployLinks ?? false,
+    missingProjects: payload.missingProjects ?? false,
+  } satisfies PortfolioAuditResult;
 }
 
 // ---------- AI Scoping Studio ----------
@@ -80,7 +115,7 @@ export async function scopeProjectAction(rawText: string) {
   const content = response.choices[0]?.message?.content;
   if (!content) throw new Error("No response from AI");
 
-  return JSON.parse(content) as ScopedProject;
+  return JSON.parse(content) as ProjectScopingOutput;
 }
 
 // ---------- Publish Job ----------
@@ -96,21 +131,26 @@ export async function publishJobAction(data: {
   const session = await auth();
   if (!session?.user) throw new Error("Unauthorized");
 
-  const job = await prisma.job.create({
-    data: {
-      clientId: session.user.id,
-      title: data.title,
-      description: data.description,
-      skillsRequired: data.skillsRequired,
-      budgetMin: data.budgetMin,
-      budgetMax: data.budgetMax,
-      timelineDays: data.timelineDays,
-    },
-  });
+  const jobsCollection = await getCollection<Job>("jobs");
+
+  const job = {
+    clientId: new ObjectId(session.user.id),
+    title: data.title,
+    description: data.description,
+    skillsRequired: data.skillsRequired,
+    budgetMin: data.budgetMin,
+    budgetMax: data.budgetMax,
+    timelineDays: data.timelineDays,
+    status: "OPEN",
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  };
+
+  const result = await jobsCollection.insertOne(job as any);
 
   revalidatePath("/projects");
   revalidatePath("/dashboard");
-  return job;
+  return { id: result.insertedId.toString(), ...job };
 }
 
 // ---------- Submit Proposal ----------
@@ -124,18 +164,24 @@ export async function submitProposalAction(data: {
   const session = await auth();
   if (!session?.user) throw new Error("Unauthorized");
 
-  const proposal = await prisma.proposal.create({
-    data: {
-      jobId: data.jobId,
-      freelancerId: session.user.id,
-      coverLetter: data.coverLetter,
-      bidAmount: data.bidAmount,
-      estimatedDays: data.estimatedDays,
-    },
-  });
+  const proposalsCollection = await getCollection<Proposal>("bids");
 
-  revalidatePath("/dashboard/proposals");
-  return proposal;
+  const proposal = {
+    jobId: new ObjectId(data.jobId),
+    freelancerId: new ObjectId(session.user.id),
+    coverLetter: data.coverLetter,
+    bidAmount: data.bidAmount,
+    estimatedDays: data.estimatedDays,
+    status: "PENDING",
+    aiScores: null,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  };
+
+  const result = await proposalsCollection.insertOne(proposal as any);
+
+  revalidatePath("/dashboard/projects");
+  return { id: result.insertedId.toString(), ...proposal };
 }
 
 // ---------- Evaluate Proposal (AI Scoring) ----------
@@ -143,7 +189,7 @@ export async function submitProposalAction(data: {
 export async function evaluateProposalAction(
   proposalId: string,
   jobDescription: string,
-  proposalText: string
+  proposalText: string,
 ) {
   const session = await auth();
   if (!session?.user) throw new Error("Unauthorized");
@@ -170,10 +216,11 @@ export async function evaluateProposalAction(
 
   const scores = JSON.parse(content) as AIEvaluationScores;
 
-  await prisma.proposal.update({
-    where: { id: proposalId },
-    data: { aiScores: scores },
-  });
+  const proposalsCollection = await getCollection<Proposal>("bids");
+  await proposalsCollection.updateOne(
+    { _id: new ObjectId(proposalId) },
+    { $set: { aiScores: scores, updatedAt: new Date() } },
+  );
 
   revalidatePath("/dashboard/proposals");
   return scores;
@@ -215,28 +262,31 @@ export async function verifySkillAction(skill: string, score: number) {
   if (!session?.user) throw new Error("Unauthorized");
 
   if (score < 80) {
-    return { success: false, message: "Score must be 80% or higher to earn verification." };
+    return {
+      success: false,
+      message: "Score must be 80% or higher to earn verification.",
+    };
   }
 
-  const profile = await prisma.profile.findUnique({
-    where: { userId: session.user.id },
+  const profilesCollection = await getCollection<UserProfile>("profiles");
+  const profile = await profilesCollection.findOne({
+    _id: new ObjectId(session.user.id),
   });
 
   if (!profile) throw new Error("Profile not found");
 
   const badge = `Verified ${skill} Developer`;
-  if (profile.verifiedSkills.includes(badge)) {
+  if (profile.verifiedSkills?.includes(badge)) {
     return { success: true, message: "You already have this badge!" };
   }
 
-  await prisma.profile.update({
-    where: { userId: session.user.id },
-    data: {
-      verifiedSkills: {
-        push: badge,
-      },
+  await profilesCollection.updateOne(
+    { _id: new ObjectId(session.user.id) },
+    {
+      $push: { verifiedSkills: badge },
+      $set: { updatedAt: new Date() },
     },
-  });
+  );
 
   revalidatePath("/dashboard");
   return { success: true, message: `${badge} badge earned!` };
@@ -262,55 +312,58 @@ export async function hireFreelancerAction(data: {
   const session = await auth();
   if (!session?.user) throw new Error("Unauthorized");
 
+  const contractsCollection = await getCollection<Contract>("contracts");
+  const proposalsCollection = await getCollection<Proposal>("bids");
+  const jobsCollection = await getCollection<Job>("jobs");
+
   // Create contract
-  const contract = await prisma.contract.create({
-    data: {
-      jobId: data.jobId,
-      clientId: session.user.id,
-      freelancerId: data.freelancerId,
-      totalAmount: data.totalAmount,
-      status: "ACTIVE",
-      milestones: data.milestones,
-    },
-  });
+  const contract = {
+    jobId: new ObjectId(data.jobId),
+    clientId: new ObjectId(session.user.id),
+    freelancerId: new ObjectId(data.freelancerId),
+    totalAmount: data.totalAmount,
+    status: "ACTIVE",
+    milestones: data.milestones,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  };
+
+  const contractResult = await contractsCollection.insertOne(contract as any);
 
   // Update proposal status
-  await prisma.proposal.update({
-    where: { id: data.proposalId },
-    data: { status: "ACCEPTED" },
-  });
+  await proposalsCollection.updateOne(
+    { _id: new ObjectId(data.proposalId) },
+    { $set: { status: "ACCEPTED", updatedAt: new Date() } },
+  );
 
   // Update job status
-  await prisma.job.update({
-    where: { id: data.jobId },
-    data: { status: "IN_PROGRESS" },
-  });
+  await jobsCollection.updateOne(
+    { _id: new ObjectId(data.jobId) },
+    { $set: { status: "IN_PROGRESS", updatedAt: new Date() } },
+  );
 
   revalidatePath("/dashboard");
-  return contract;
+  return { id: contractResult.insertedId.toString(), ...contract };
 }
 
 // ---------- Approve Milestone & Release Escrow ----------
 
 export async function approveMilestoneAction(
   contractId: string,
-  milestoneId: string
+  milestoneId: string,
 ) {
   const session = await auth();
   if (!session?.user) throw new Error("Unauthorized");
 
-  const contract = await prisma.contract.findUnique({
-    where: { id: contractId },
+  const contractsCollection = await getCollection<Contract>("contracts");
+  const profilesCollection = await getCollection<UserProfile>("profiles");
+
+  const contract = await contractsCollection.findOne({
+    _id: new ObjectId(contractId),
   });
   if (!contract) throw new Error("Contract not found");
 
-  const milestones = contract.milestones as Array<{
-    id: string;
-    title: string;
-    amount: number;
-    status: string;
-    [key: string]: unknown;
-  }>;
+  const milestones = contract.milestones as Milestone[];
 
   const milestoneIdx = milestones.findIndex((m) => m.id === milestoneId);
   if (milestoneIdx === -1) throw new Error("Milestone not found");
@@ -327,21 +380,25 @@ export async function approveMilestoneAction(
   const allApproved = milestones.every((m) => m.status === "APPROVED");
 
   // Update contract
-  await prisma.contract.update({
-    where: { id: contractId },
-    data: {
-      milestones: milestones,
-      status: allApproved ? "COMPLETED" : "ACTIVE",
+  await contractsCollection.updateOne(
+    { _id: new ObjectId(contractId) },
+    {
+      $set: {
+        milestones: milestones,
+        status: allApproved ? "COMPLETED" : "ACTIVE",
+        updatedAt: new Date(),
+      },
     },
-  });
+  );
 
   // Credit freelancer wallet
-  await prisma.profile.update({
-    where: { userId: contract.freelancerId },
-    data: {
-      walletBalance: { increment: netPayout },
+  await profilesCollection.updateOne(
+    { _id: new ObjectId(contract.freelancerId.toString()) },
+    {
+      $inc: { walletBalance: netPayout },
+      $set: { updatedAt: new Date() },
     },
-  });
+  );
 
   revalidatePath("/dashboard");
   return { grossAmount, platformFee, netPayout };
@@ -358,15 +415,18 @@ export async function updateProfileAction(data: {
   const session = await auth();
   if (!session?.user) throw new Error("Unauthorized");
 
-  await prisma.profile.update({
-    where: { userId: session.user.id },
-    data: {
-      ...(data.fullName && { fullName: data.fullName }),
-      ...(data.bio !== undefined && { bio: data.bio }),
-      ...(data.hourlyRate !== undefined && { hourlyRate: data.hourlyRate }),
-      ...(data.skills && { skills: data.skills }),
-    },
-  });
+  const profilesCollection = await getCollection<UserProfile>("profiles");
+
+  const updateData: any = { updatedAt: new Date() };
+  if (data.fullName) updateData.fullName = data.fullName;
+  if (data.bio !== undefined) updateData.bio = data.bio;
+  if (data.hourlyRate !== undefined) updateData.hourlyRate = data.hourlyRate;
+  if (data.skills) updateData.skills = data.skills;
+
+  await profilesCollection.updateOne(
+    { _id: new ObjectId(session.user.id) },
+    { $set: updateData },
+  );
 
   revalidatePath("/dashboard");
 }
@@ -377,10 +437,12 @@ export async function upgradeToProAction() {
   const session = await auth();
   if (!session?.user) throw new Error("Unauthorized");
 
-  await prisma.profile.update({
-    where: { userId: session.user.id },
-    data: { isPro: true },
-  });
+  const profilesCollection = await getCollection<UserProfile>("profiles");
+
+  await profilesCollection.updateOne(
+    { _id: new ObjectId(session.user.id) },
+    { $set: { isPro: true, updatedAt: new Date() } },
+  );
 
   revalidatePath("/dashboard");
 }

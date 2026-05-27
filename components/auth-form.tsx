@@ -1,148 +1,140 @@
 // ==============================================
-// Auth Form Component — Sign In / Sign Up Tabs
+// Auth Form Component — Sign In & Sign Up
 // ==============================================
+// Tabbed interface for credential-based auth.
 
 "use client";
 
-import { useState, useTransition } from "react";
-import { signInAction, signUpAction } from "@/app/actions/auth-actions";
-import { cn } from "@/lib/utils";
-import { Loader2, Mail, Lock, Zap, ArrowRight } from "lucide-react";
+import { useState } from "react";
+import { signIn } from "next-auth/react";
+import { useRouter } from "next/navigation";
+import { Eye, EyeOff, Loader } from "lucide-react";
 
-type AuthMode = "signin" | "signup";
+interface AuthFormProps {
+  mode?: "signin" | "signup";
+}
 
-export default function AuthForm() {
-  const [mode, setMode] = useState<AuthMode>("signin");
-  const [isPending, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(null);
+export default function AuthForm({ mode = "signin" }: AuthFormProps) {
+  const router = useRouter();
+  const [activeTab, setActiveTab] = useState<"signin" | "signup">(mode);
+  const [showPassword, setShowPassword] = useState(false);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
 
-  function handleSubmit(formData: FormData) {
-    setError(null);
-    startTransition(async () => {
-      try {
-        if (mode === "signup") {
-          const password = formData.get("password") as string;
-          const confirm = formData.get("confirmPassword") as string;
-          if (password !== confirm) {
-            setError("Passwords do not match.");
-            return;
-          }
-          if (password.length < 8) {
-            setError("Password must be at least 8 characters.");
-            return;
-          }
-          await signUpAction(formData);
-        } else {
-          await signInAction(formData);
-        }
-      } catch (err: unknown) {
-        const message =
-          err instanceof Error ? err.message : "Authentication failed.";
-        // Auth.js wraps errors - extract the cause
-        if (message.includes("CredentialsSignin")) {
-          setError("Invalid email or password.");
-        } else {
-          setError(message);
-        }
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setError("");
+    setLoading(true);
+
+    try {
+      if (!email || !password) {
+        setError("Email and password are required");
+        setLoading(false);
+        return;
       }
-    });
-  }
+
+      const result = await signIn("credentials", {
+        email,
+        password,
+        mode: activeTab,
+        redirect: false,
+      });
+
+      if (!result?.ok) {
+        setError(result?.error || "Authentication failed. Please try again.");
+        setLoading(false);
+        return;
+      }
+
+      // On successful signup, redirect to onboarding
+      if (activeTab === "signup") {
+        router.push("/auth/onboarding");
+      } else {
+        // On successful signin, redirect to dashboard
+        router.push("/dashboard");
+      }
+    } catch (err) {
+      setError("An error occurred. Please try again.");
+      setLoading(false);
+    }
+  };
 
   return (
-    <div className="w-full max-w-md mx-auto">
-      {/* Tab Switcher */}
-      <div className="flex rounded-xl bg-zinc-900/60 p-1 mb-8 border border-zinc-800">
-        {(["signin", "signup"] as const).map((tab) => (
-          <button
-            key={tab}
-            onClick={() => {
-              setMode(tab);
-              setError(null);
-            }}
-            className={cn(
-              "flex-1 py-2.5 text-sm font-medium rounded-lg transition-all duration-200",
-              mode === tab
-                ? "bg-purple-600 text-white shadow-lg shadow-purple-600/20"
-                : "text-zinc-400 hover:text-zinc-200"
-            )}
-          >
-            {tab === "signin" ? "Sign In" : "Create Account"}
-          </button>
-        ))}
+    <div className="w-full max-w-md">
+      {/* Tab Navigation */}
+      <div className="flex gap-4 mb-8 border-b border-zinc-800">
+        <button
+          onClick={() => setActiveTab("signin")}
+          className={`pb-3 px-1 font-medium transition ${
+            activeTab === "signin"
+              ? "text-emerald-400 border-b-2 border-emerald-400"
+              : "text-zinc-400 hover:text-zinc-300"
+          }`}
+        >
+          Sign In
+        </button>
+        <button
+          onClick={() => setActiveTab("signup")}
+          className={`pb-3 px-1 font-medium transition ${
+            activeTab === "signup"
+              ? "text-emerald-400 border-b-2 border-emerald-400"
+              : "text-zinc-400 hover:text-zinc-300"
+          }`}
+        >
+          Create Account
+        </button>
       </div>
 
       {/* Form */}
-      <form action={handleSubmit} className="space-y-5">
-        {/* Email */}
-        <div className="space-y-2">
-          <label
-            htmlFor="email"
-            className="block text-sm font-medium text-zinc-300"
-          >
+      <form onSubmit={handleSubmit} className="space-y-5">
+        {/* Email Input */}
+        <div>
+          <label className="block text-sm font-medium text-zinc-300 mb-2">
             Email Address
           </label>
-          <div className="relative">
-            <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
-            <input
-              id="email"
-              name="email"
-              type="email"
-              required
-              placeholder="you@example.com"
-              className="w-full pl-10 pr-4 py-3 bg-zinc-900/60 border border-zinc-800 rounded-xl text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500/50 transition-all"
-            />
-          </div>
+          <input
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="you@example.com"
+            className="w-full px-4 py-2.5 bg-zinc-900/50 border border-zinc-700 rounded-lg text-white placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/50 transition"
+            required
+          />
         </div>
 
-        {/* Password */}
-        <div className="space-y-2">
-          <label
-            htmlFor="password"
-            className="block text-sm font-medium text-zinc-300"
-          >
+        {/* Password Input */}
+        <div>
+          <label className="block text-sm font-medium text-zinc-300 mb-2">
             Password
           </label>
           <div className="relative">
-            <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
             <input
-              id="password"
-              name="password"
-              type="password"
-              required
+              type={showPassword ? "text" : "password"}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
-              minLength={8}
-              className="w-full pl-10 pr-4 py-3 bg-zinc-900/60 border border-zinc-800 rounded-xl text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500/50 transition-all"
+              className="w-full px-4 py-2.5 bg-zinc-900/50 border border-zinc-700 rounded-lg text-white placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/50 transition"
+              required
             />
+            <button
+              type="button"
+              onClick={() => setShowPassword(!showPassword)}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-300 transition"
+            >
+              {showPassword ? (
+                <EyeOff className="w-4 h-4" />
+              ) : (
+                <Eye className="w-4 h-4" />
+              )}
+            </button>
           </div>
         </div>
 
-        {/* Confirm Password (signup only) */}
-        {mode === "signup" && (
-          <div className="space-y-2 animate-fade-in">
-            <label
-              htmlFor="confirmPassword"
-              className="block text-sm font-medium text-zinc-300"
-            >
-              Confirm Password
-            </label>
-            <div className="relative">
-              <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
-              <input
-                id="confirmPassword"
-                name="confirmPassword"
-                type="password"
-                required
-                placeholder="••••••••"
-                minLength={8}
-                className="w-full pl-10 pr-4 py-3 bg-zinc-900/60 border border-zinc-800 rounded-xl text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500/50 transition-all"
-              />
-            </div>
-          </div>
-        )}
-
         {/* Error Message */}
         {error && (
-          <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 text-sm animate-fade-in">
+          <div className="p-3 rounded-lg bg-red-900/20 border border-red-700/30 text-red-400 text-sm">
             {error}
           </div>
         )}
@@ -150,33 +142,19 @@ export default function AuthForm() {
         {/* Submit Button */}
         <button
           type="submit"
-          disabled={isPending}
-          className={cn(
-            "w-full py-3.5 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 transition-all duration-200",
-            "bg-purple-600 hover:bg-purple-500 text-white shadow-lg shadow-purple-600/25",
-            "disabled:opacity-50 disabled:cursor-not-allowed"
-          )}
+          disabled={loading}
+          className="w-full py-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold transition flex items-center justify-center gap-2"
         >
-          {isPending ? (
-            <>
-              <Loader2 className="w-4 h-4 animate-spin" />
-              {mode === "signin" ? "Signing in…" : "Creating account…"}
-            </>
-          ) : (
-            <>
-              <Zap className="w-4 h-4" />
-              {mode === "signin" ? "Sign In" : "Create Account"}
-              <ArrowRight className="w-4 h-4" />
-            </>
-          )}
+          {loading && <Loader className="w-4 h-4 animate-spin" />}
+          {activeTab === "signin" ? "Sign In" : "Create Account"}
         </button>
       </form>
 
-      {/* Footer text */}
-      <p className="mt-6 text-center text-xs text-zinc-500">
-        {mode === "signin"
-          ? "Don't have an account? Switch to Create Account above."
-          : "Already have an account? Switch to Sign In above."}
+      {/* Footer Note */}
+      <p className="text-center text-xs text-zinc-500 mt-8">
+        {activeTab === "signup"
+          ? "By creating an account, you agree to our Terms of Service and Privacy Policy."
+          : "Forgot your password? Contact support@talentstage.com"}
       </p>
     </div>
   );

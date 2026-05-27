@@ -3,15 +3,13 @@
 // ==============================================
 
 import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { getCollection } from "@/lib/mongodb";
 import { redirect } from "next/navigation";
 import { formatCurrency } from "@/lib/utils";
 import ProposalEvaluator from "@/components/proposal-evaluator";
-import {
-  FileText,
-  Users,
-  Clock,
-} from "lucide-react";
+import { ObjectId } from "mongodb";
+import type { Job, Proposal } from "@/types";
+import { FileText, Users, Clock } from "lucide-react";
 
 export const metadata = {
   title: "Proposals — TalentStage Dashboard",
@@ -22,13 +20,23 @@ export default async function ProposalsPage() {
   if (!session?.user) redirect("/auth");
 
   // Get all jobs posted by this client
-  const jobs = await prisma.job.findMany({
-    where: { clientId: session.user.id },
-    include: {
-      proposals: true,
-    },
-    orderBy: { createdAt: "desc" },
-  });
+  const jobsCollection = await getCollection<Job>("jobs");
+  const proposalsCollection = await getCollection<Proposal>("bids");
+
+  const jobs = await jobsCollection
+    .find({ clientId: new ObjectId(session.user.id) })
+    .sort({ createdAt: -1 })
+    .toArray();
+
+  // For each job, get associated proposals
+  const jobsWithProposals = await Promise.all(
+    jobs.map(async (job) => {
+      const proposals = await proposalsCollection
+        .find({ jobId: job._id })
+        .toArray();
+      return { ...job, proposals };
+    }),
+  );
 
   return (
     <div className="space-y-8 animate-fade-in">
@@ -40,7 +48,7 @@ export default async function ProposalsPage() {
         </p>
       </div>
 
-      {jobs.length === 0 ? (
+      {jobsWithProposals.length === 0 ? (
         <div className="glass-card p-12 text-center">
           <FileText className="w-10 h-10 text-zinc-700 mx-auto mb-3" />
           <p className="text-sm text-zinc-500">
@@ -49,8 +57,8 @@ export default async function ProposalsPage() {
         </div>
       ) : (
         <div className="space-y-6">
-          {jobs.map((job) => (
-            <div key={job.id} className="glass-card p-6">
+          {jobsWithProposals.map((job) => (
+            <div key={job._id?.toString()} className="glass-card p-6">
               <div className="flex items-start justify-between mb-4">
                 <div>
                   <h2 className="text-base font-semibold text-white">
@@ -59,11 +67,9 @@ export default async function ProposalsPage() {
                   <div className="flex items-center gap-3 mt-1 text-xs text-zinc-500">
                     <span className="flex items-center gap-1">
                       <Clock className="w-3 h-3" />
-                      {job.timelineDays} days
+                      {new Date(job.deadline).toLocaleDateString()}
                     </span>
-                    <span>
-                      {formatCurrency(job.budgetMin)} – {formatCurrency(job.budgetMax)}
-                    </span>
+                    <span>Budget: {formatCurrency(job.budgetLimit)}</span>
                   </div>
                 </div>
                 <span
@@ -83,7 +89,8 @@ export default async function ProposalsPage() {
               <div className="flex items-center gap-2 mb-3">
                 <Users className="w-4 h-4 text-indigo-400" />
                 <span className="text-sm text-zinc-300">
-                  {job.proposals.length} Proposal{job.proposals.length !== 1 ? "s" : ""}
+                  {job.proposals.length} Proposal
+                  {job.proposals.length !== 1 ? "s" : ""}
                 </span>
               </div>
 
@@ -95,22 +102,20 @@ export default async function ProposalsPage() {
                 <div className="space-y-3">
                   {job.proposals.map((proposal) => (
                     <ProposalEvaluator
-                      key={proposal.id}
-                      proposalId={proposal.id}
-                      freelancerId={proposal.freelancerId}
-                      coverLetter={proposal.coverLetter}
-                      bidAmount={proposal.bidAmount}
-                      estimatedDays={proposal.estimatedDays}
+                      key={proposal._id?.toString()}
+                      proposalId={proposal._id?.toString() || ""}
+                      freelancerId={proposal.freelancerId.toString()}
+                      coverLetter={proposal.proposalText}
+                      bidAmount={proposal.quotedPrice}
+                      estimatedDays={proposal.completionDays}
                       status={proposal.status}
-                      aiScores={
-                        proposal.aiScores as {
-                          relevance: number;
-                          clarity: number;
-                          valueForMoney: number;
-                          summary: string;
-                        } | null
-                      }
-                      jobId={job.id}
+                      aiScores={{
+                        relevance: proposal.aiRelevance,
+                        clarity: proposal.aiClarity,
+                        valueForMoney: proposal.aiValue,
+                        summary: proposal.aiJustification,
+                      }}
+                      jobId={job._id?.toString() || ""}
                       jobDescription={job.description}
                     />
                   ))}

@@ -2,12 +2,14 @@
 // Project Detail + Proposal Form — /projects/[id]
 // ==============================================
 
-import { prisma } from "@/lib/prisma";
+import { getCollection } from "@/lib/mongodb";
 import { auth } from "@/lib/auth";
 import { notFound } from "next/navigation";
 import { formatCurrency } from "@/lib/utils";
 import ProposalForm from "@/components/proposal-form";
 import Link from "next/link";
+import { ObjectId } from "mongodb";
+import type { Job } from "@/types";
 import {
   Zap,
   ArrowLeft,
@@ -17,9 +19,14 @@ import {
   Calendar,
 } from "lucide-react";
 
-export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
   const { id } = await params;
-  const job = await prisma.job.findUnique({ where: { id } });
+  const jobsCollection = await getCollection<Job>("jobs");
+  const job = await jobsCollection.findOne({ _id: new ObjectId(id) });
   return {
     title: job ? `${job.title} — TalentStage` : "Project Not Found",
   };
@@ -31,7 +38,8 @@ export default async function ProjectDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const job = await prisma.job.findUnique({ where: { id } });
+  const jobsCollection = await getCollection<Job>("jobs");
+  const job = await jobsCollection.findOne({ _id: new ObjectId(id) });
   if (!job) notFound();
 
   const session = await auth();
@@ -71,12 +79,11 @@ export default async function ProjectDetailPage({
               <div className="flex items-center gap-4 text-sm text-zinc-400">
                 <span className="flex items-center gap-1.5">
                   <DollarSign className="w-4 h-4" />
-                  {formatCurrency(job.budgetMin)} –{" "}
-                  {formatCurrency(job.budgetMax)}
+                  {formatCurrency(job.budgetLimit)}
                 </span>
                 <span className="flex items-center gap-1.5">
                   <Clock className="w-4 h-4" />
-                  {job.timelineDays} days
+                  {new Date(job.deadline).toLocaleDateString()}
                 </span>
                 <span className="flex items-center gap-1.5">
                   <Calendar className="w-4 h-4" />
@@ -115,7 +122,7 @@ export default async function ProjectDetailPage({
             <h2 className="text-lg font-semibold text-white mb-4">
               Submit Your Proposal
             </h2>
-            <ProposalForm jobId={job.id} />
+            <ProposalForm jobId={job._id?.toString() || ""} />
           </div>
         ) : (
           <div className="glass-card p-8 text-center animate-fade-in">

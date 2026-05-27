@@ -3,9 +3,11 @@
 // ==============================================
 
 import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { getCollection } from "@/lib/mongodb";
 import { redirect } from "next/navigation";
+import { ObjectId } from "mongodb";
 import DashboardShell from "@/components/dashboard-shell";
+import type { UserProfile } from "@/types";
 
 export const metadata = {
   title: "Dashboard — TalentStage",
@@ -18,12 +20,11 @@ export default async function DashboardLayout({
   children: React.ReactNode;
 }) {
   const session = await auth();
-  if (!session?.user) {
-    redirect("/auth");
-  }
+  if (!session?.user) redirect("/auth");
 
-  const profile = await prisma.profile.findUnique({
-    where: { userId: session.user.id },
+  const profilesCollection = await getCollection<UserProfile>("profiles");
+  const profile = await profilesCollection.findOne({
+    _id: new ObjectId(session.user.id),
   });
 
   if (!profile || !profile.onboardingComplete) {
@@ -36,7 +37,7 @@ export default async function DashboardLayout({
       userEmail={session.user.email}
       fullName={profile.fullName}
       roleSelection={profile.roleSelection}
-      avatarUrl={profile.avatarUrl}
+      avatarUrl={profile.profilePictureUrl || null}
       isPro={profile.isPro}
     >
       {children}

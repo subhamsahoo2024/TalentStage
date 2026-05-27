@@ -23,16 +23,15 @@ import {
 } from "lucide-react";
 
 interface ConversationItem {
-  id: string;
-  participantIds: string[];
+  _id?: { toString(): string };
+  participants: { toString(): string }[];
   lastMessage: string | null;
   lastMessageAt: Date | null;
-  messages: { id: string; content: string; senderId: string; createdAt: Date }[];
 }
 
 interface MessageItem {
-  id: string;
-  senderId: string;
+  _id?: { toString(): string };
+  senderId: { toString(): string };
   content: string;
   createdAt: Date;
 }
@@ -93,14 +92,16 @@ export default function InboxClient({ userId }: { userId: string }) {
   function generateInsights(msgs: MessageItem[]) {
     startInsights(async () => {
       const textArray = msgs.map(
-        (m) => `${m.senderId === userId ? "Me" : "Them"}: ${m.content}`
+        (m) => `${m.senderId === userId ? "Me" : "Them"}: ${m.content}`,
       );
       const result = await generateChatInsightsAction(textArray);
       setInsights(result);
     });
   }
 
-  const activeConvo = conversations.find((c) => c.id === activeConvoId);
+  const activeConvo = conversations.find(
+    (c) => c._id?.toString() === activeConvoId,
+  );
 
   return (
     <div className="flex h-screen bg-zinc-950">
@@ -117,22 +118,23 @@ export default function InboxClient({ userId }: { userId: string }) {
           {conversations.length === 0 ? (
             <div className="p-6 text-center">
               <Inbox className="w-8 h-8 text-zinc-700 mx-auto mb-2" />
-              <p className="text-xs text-zinc-500">
-                No conversations yet.
-              </p>
+              <p className="text-xs text-zinc-500">No conversations yet.</p>
             </div>
           ) : (
             conversations.map((convo) => {
-              const otherId = convo.participantIds.find((p) => p !== userId);
+              const participantIds = convo.participants.map((p) =>
+                p.toString(),
+              );
+              const otherId = participantIds.find((p) => p !== userId);
               return (
                 <button
-                  key={convo.id}
-                  onClick={() => setActiveConvoId(convo.id)}
+                  key={convo._id?.toString()}
+                  onClick={() => setActiveConvoId(convo._id?.toString() || "")}
                   className={cn(
                     "w-full p-4 text-left border-b border-zinc-800/30 transition-all",
-                    activeConvoId === convo.id
+                    activeConvoId === convo._id?.toString()
                       ? "bg-purple-600/10 border-l-2 border-l-purple-500"
-                      : "hover:bg-zinc-900/50"
+                      : "hover:bg-zinc-900/50",
                   )}
                 >
                   <div className="flex items-center justify-between">
@@ -169,18 +171,21 @@ export default function InboxClient({ userId }: { userId: string }) {
             {/* Messages */}
             <div className="flex-1 overflow-y-auto p-6 space-y-3">
               {messages.map((msg) => {
-                const isMe = msg.senderId === userId;
+                const isMe = msg.senderId.toString() === userId;
                 return (
                   <div
-                    key={msg.id}
-                    className={cn("flex", isMe ? "justify-end" : "justify-start")}
+                    key={msg._id?.toString()}
+                    className={cn(
+                      "flex",
+                      isMe ? "justify-end" : "justify-start",
+                    )}
                   >
                     <div
                       className={cn(
                         "max-w-md px-4 py-2.5 rounded-2xl text-sm",
                         isMe
                           ? "bg-purple-600 text-white rounded-br-md"
-                          : "bg-zinc-800 text-zinc-200 rounded-bl-md"
+                          : "bg-zinc-800 text-zinc-200 rounded-bl-md",
                       )}
                     >
                       {msg.content}

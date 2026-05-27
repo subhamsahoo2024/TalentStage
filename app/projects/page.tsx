@@ -2,9 +2,10 @@
 // Public Marketplace — /projects
 // ==============================================
 
-import { prisma } from "@/lib/prisma";
+import { getCollection } from "@/lib/mongodb";
 import Link from "next/link";
 import { formatCurrency } from "@/lib/utils";
+import type { Job } from "@/types";
 import {
   Zap,
   Search,
@@ -21,10 +22,11 @@ export const metadata = {
 };
 
 export default async function MarketplacePage() {
-  const jobs = await prisma.job.findMany({
-    where: { status: "OPEN" },
-    orderBy: { createdAt: "desc" },
-  });
+  const jobsCollection = await getCollection<Job>("jobs");
+  const jobs = await jobsCollection
+    .find({ status: "OPEN" })
+    .sort({ createdAt: -1 })
+    .toArray();
 
   return (
     <div className="min-h-screen bg-zinc-950">
@@ -53,9 +55,7 @@ export default async function MarketplacePage() {
       <div className="container-main py-10">
         {/* Header */}
         <div className="mb-8">
-          <h1 className="text-3xl font-bold text-white mb-2">
-            Marketplace
-          </h1>
+          <h1 className="text-3xl font-bold text-white mb-2">Marketplace</h1>
           <p className="text-zinc-400">
             Browse open projects and submit your proposals.
           </p>
@@ -76,8 +76,8 @@ export default async function MarketplacePage() {
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-5">
             {jobs.map((job) => (
               <Link
-                key={job.id}
-                href={`/projects/${job.id}`}
+                key={job._id?.toString()}
+                href={`/projects/${job._id?.toString()}`}
                 className="glass-card p-6 group hover:border-zinc-700 transition-all duration-200"
               >
                 <h2 className="text-base font-semibold text-white mb-2 group-hover:text-purple-300 transition-colors">
@@ -110,12 +110,11 @@ export default async function MarketplacePage() {
                   <div className="flex items-center gap-3 text-xs text-zinc-500">
                     <span className="flex items-center gap-1">
                       <DollarSign className="w-3 h-3" />
-                      {formatCurrency(job.budgetMin)} –{" "}
-                      {formatCurrency(job.budgetMax)}
+                      {formatCurrency(job.budgetLimit)}
                     </span>
                     <span className="flex items-center gap-1">
                       <Clock className="w-3 h-3" />
-                      {job.timelineDays}d
+                      {new Date(job.deadline).toLocaleDateString()}
                     </span>
                   </div>
                   <ArrowRight className="w-4 h-4 text-zinc-600 group-hover:text-purple-400 transition-colors" />

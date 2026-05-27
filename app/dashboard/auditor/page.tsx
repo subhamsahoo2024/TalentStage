@@ -3,9 +3,11 @@
 // ==============================================
 
 import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { getCollection } from "@/lib/mongodb";
 import { redirect } from "next/navigation";
+import { ObjectId } from "mongodb";
 import AuditorClient from "@/components/auditor-client";
+import type { UserProfile } from "@/types";
 
 export const metadata = {
   title: "AI Auditor — TalentStage Dashboard",
@@ -15,8 +17,9 @@ export default async function AuditorPage() {
   const session = await auth();
   if (!session?.user) redirect("/auth");
 
-  const profile = await prisma.profile.findUnique({
-    where: { userId: session.user.id },
+  const profilesCollection = await getCollection<UserProfile>("profiles");
+  const profile = await profilesCollection.findOne({
+    _id: new ObjectId(session.user.id),
   });
   if (!profile) redirect("/auth/onboarding");
 
@@ -29,10 +32,7 @@ export default async function AuditorPage() {
         </p>
       </div>
 
-      <AuditorClient
-        bio={profile.bio || ""}
-        skills={profile.skills}
-      />
+      <AuditorClient bio={profile.bio || ""} skills={profile.skills || []} />
     </div>
   );
 }

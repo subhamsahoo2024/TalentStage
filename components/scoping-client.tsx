@@ -9,7 +9,7 @@ import {
   scopeProjectAction,
   publishJobAction,
 } from "@/app/actions/dashboard-actions";
-import type { ScopedProject } from "@/types";
+import type { ProjectScopingOutput } from "@/types";
 import { cn, formatCurrency } from "@/lib/utils";
 import {
   Search,
@@ -26,7 +26,7 @@ import {
 
 export default function ScopingClient() {
   const [rawText, setRawText] = useState("");
-  const [scoped, setScoped] = useState<ScopedProject | null>(null);
+  const [scoped, setScoped] = useState<ProjectScopingOutput | null>(null);
   const [isPending, startTransition] = useTransition();
   const [isPublishing, startPublish] = useTransition();
   const [published, setPublished] = useState(false);
@@ -50,14 +50,16 @@ export default function ScopingClient() {
         setScoped(result);
         setTitle(result.title);
         setDescription(result.description);
-        setSkills(result.skillsRequired);
-        setBudgetMin(result.recommendedBudgetMin.toString());
-        setBudgetMax(result.recommendedBudgetMax.toString());
-        setTimeline(result.timelineDays.toString());
-      } catch (err: unknown) {
-        setError(
-          err instanceof Error ? err.message : "AI scoping failed."
+        setSkills(result.skillTags);
+        setBudgetMin(result.estimatedBudget.toString());
+        setBudgetMax(result.estimatedBudget.toString());
+        const totalDays = result.milestones.reduce(
+          (sum, m) => sum + m.estimatedDays,
+          0,
         );
+        setTimeline(totalDays.toString());
+      } catch (err: unknown) {
+        setError(err instanceof Error ? err.message : "AI scoping failed.");
       }
     });
   }
@@ -77,9 +79,7 @@ export default function ScopingClient() {
         setScoped(null);
         setRawText("");
       } catch (err: unknown) {
-        setError(
-          err instanceof Error ? err.message : "Publishing failed."
-        );
+        setError(err instanceof Error ? err.message : "Publishing failed.");
       }
     });
   }
@@ -94,7 +94,10 @@ export default function ScopingClient() {
             Natural Language Input
           </span>
           <span className="text-xs text-zinc-600 ml-auto">
-            Powered by <code className="text-purple-300 bg-purple-600/10 px-1 rounded">llama-3.1-8b-instant</code>
+            Powered by{" "}
+            <code className="text-purple-300 bg-purple-600/10 px-1 rounded">
+              llama-3.1-8b-instant
+            </code>
           </span>
         </div>
 
@@ -112,7 +115,7 @@ export default function ScopingClient() {
           className={cn(
             "px-5 py-2.5 rounded-xl text-sm font-semibold flex items-center gap-2 transition-all",
             "bg-purple-600 hover:bg-purple-500 text-white shadow-lg shadow-purple-600/25",
-            "disabled:opacity-50 disabled:cursor-not-allowed"
+            "disabled:opacity-50 disabled:cursor-not-allowed",
           )}
         >
           {isPending ? (
@@ -247,7 +250,7 @@ export default function ScopingClient() {
             className={cn(
               "px-6 py-3 rounded-xl text-sm font-semibold flex items-center gap-2 transition-all",
               "bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-600/25",
-              "disabled:opacity-50 disabled:cursor-not-allowed"
+              "disabled:opacity-50 disabled:cursor-not-allowed",
             )}
           >
             {isPublishing ? (

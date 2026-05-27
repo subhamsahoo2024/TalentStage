@@ -3,14 +3,13 @@
 // ==============================================
 
 import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { getCollection } from "@/lib/mongodb";
 import { redirect } from "next/navigation";
 import { formatCurrency } from "@/lib/utils";
 import MilestoneApprover from "@/components/milestone-approver";
-import {
-  Milestone as MilestoneIcon,
-  FolderKanban,
-} from "lucide-react";
+import { ObjectId } from "mongodb";
+import type { Contract, Job, Milestone } from "@/types";
+import { Milestone as MilestoneIcon, FolderKanban } from "lucide-react";
 
 export const metadata = {
   title: "Active Milestones — TalentStage Dashboard",
@@ -21,14 +20,17 @@ export default async function MilestonesPage() {
   if (!session?.user) redirect("/auth");
 
   // Get all active contracts where this user is client
-  const contracts = await prisma.contract.findMany({
-    where: {
-      clientId: session.user.id,
+  const contractsCollection = await getCollection<Contract>("contracts");
+  const jobsCollection = await getCollection<Job>("jobs");
+
+  const userId = new ObjectId(session.user.id);
+  const contracts = await contractsCollection
+    .find({
+      clientId: userId,
       status: "ACTIVE",
-    },
-    include: { job: true },
-    orderBy: { updatedAt: "desc" },
-  });
+    })
+    .sort({ updatedAt: -1 })
+    .toArray();
 
   return (
     <div className="space-y-8 animate-fade-in">
@@ -49,24 +51,20 @@ export default async function MilestonesPage() {
       ) : (
         <div className="space-y-6">
           {contracts.map((contract) => {
-            const milestones = (contract.milestones || []) as Array<{
-              id: string;
-              title: string;
-              description: string;
-              amount: number;
-              status: string;
-              deliverableUrl: string | null;
-            }>;
+            // Fetch the job for this contract
+            const jobPromise = jobsCollection.findOne({ _id: contract.jobId });
+
+            const milestones = (contract.milestones || []) as Milestone[];
 
             return (
-              <div key={contract.id} className="glass-card p-6">
+              <div key={contract._id?.toString()} className="glass-card p-6">
                 <div className="flex items-start justify-between mb-4">
                   <div>
                     <h2 className="text-base font-semibold text-white">
-                      {contract.job.title}
+                      Contract #{contract._id?.toString().slice(-6)}
                     </h2>
                     <p className="text-xs text-zinc-500 mt-0.5">
-                      Total: {formatCurrency(contract.totalAmount)} · Contract #{contract.id.slice(-6)}
+                      Total: {formatCurrency(contract.totalAmount)}
                     </p>
                   </div>
                   <MilestoneIcon className="w-5 h-5 text-purple-400" />
@@ -76,13 +74,13 @@ export default async function MilestonesPage() {
                   {milestones.map((ms) => (
                     <MilestoneApprover
                       key={ms.id}
-                      contractId={contract.id}
+                      contractId={contract._id?.toString() || ""}
                       milestoneId={ms.id}
                       title={ms.title}
                       description={ms.description}
                       amount={ms.amount}
                       status={ms.status}
-                      deliverableUrl={ms.deliverableUrl}
+                      deliverableUrl={ms.deliverableUrl || null}
                     />
                   ))}
                 </div>

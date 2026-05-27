@@ -3,9 +3,11 @@
 // ==============================================
 
 import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { getCollection } from "@/lib/mongodb";
 import { redirect } from "next/navigation";
 import { formatCurrency, calculatePlatformFee } from "@/lib/utils";
+import { ObjectId } from "mongodb";
+import type { UserProfile, Contract, Job } from "@/types";
 import {
   Wallet,
   TrendingUp,
@@ -23,20 +25,22 @@ export default async function LedgerPage() {
   const session = await auth();
   if (!session?.user) redirect("/auth");
 
-  const profile = await prisma.profile.findUnique({
-    where: { userId: session.user.id },
-  });
+  const profilesCollection = await getCollection<UserProfile>("profiles");
+  const contractsCollection = await getCollection<Contract>("contracts");
+  const jobsCollection = await getCollection<Job>("jobs");
+
+  const userId = new ObjectId(session.user.id);
+  const profile = await profilesCollection.findOne({ _id: userId });
   if (!profile) redirect("/auth/onboarding");
 
   // Get all completed contracts where user is freelancer
-  const contracts = await prisma.contract.findMany({
-    where: {
-      freelancerId: session.user.id,
-      status: { in: ["ACTIVE", "COMPLETED"] },
-    },
-    include: { job: true },
-    orderBy: { updatedAt: "desc" },
-  });
+  const contracts = await contractsCollection
+    .find({
+      freelancerId: userId,
+      status: { $in: ["ACTIVE", "COMPLETED"] },
+    })
+    .sort({ updatedAt: -1 })
+    .toArray();
 
   // Build ledger entries from approved milestones
   const ledgerEntries: {
@@ -52,6 +56,9 @@ export default async function LedgerPage() {
   let totalNet = 0;
 
   for (const contract of contracts) {
+    // Fetch the job for this contract
+    const job = await jobsCollection.findOne({ _id: contract.jobId });
+
     const milestones = (contract.milestones || []) as Array<{
       title: string;
       amount: number;
@@ -62,7 +69,7 @@ export default async function LedgerPage() {
       if (ms.status === "APPROVED") {
         const { gross, fee, net } = calculatePlatformFee(ms.amount);
         ledgerEntries.push({
-          contractTitle: contract.job.title,
+          contractTitle: job?.title || "Unknown Project",
           milestoneTitle: ms.title,
           grossAmount: gross,
           platformFee: fee,

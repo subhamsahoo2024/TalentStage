@@ -4,9 +4,11 @@
 
 import OnboardingForm from "@/components/onboarding-form";
 import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { getCollection } from "@/lib/mongodb";
 import { redirect } from "next/navigation";
+import { ObjectId } from "mongodb";
 import { Zap } from "lucide-react";
+import type { UserProfile } from "@/types";
 
 export const metadata = {
   title: "Complete Your Profile — TalentStage",
@@ -20,8 +22,9 @@ export default async function OnboardingPage() {
   }
 
   // Check if onboarding is already complete
-  const profile = await prisma.profile.findUnique({
-    where: { userId: session.user.id },
+  const profilesCollection = await getCollection<UserProfile>("profiles");
+  const profile = await profilesCollection.findOne({
+    _id: new ObjectId(session.user.id),
   });
 
   if (profile?.onboardingComplete) {

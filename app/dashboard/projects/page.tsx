@@ -3,9 +3,11 @@
 // ==============================================
 
 import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { getCollection } from "@/lib/mongodb";
 import { redirect } from "next/navigation";
 import { formatCurrency } from "@/lib/utils";
+import { ObjectId } from "mongodb";
+import type { Contract, Job, Proposal, Milestone } from "@/types";
 import {
   FolderKanban,
   Clock,
@@ -24,22 +26,45 @@ export default async function ProjectsPage() {
   if (!session?.user) redirect("/auth");
 
   // Active contracts (as freelancer)
-  const contracts = await prisma.contract.findMany({
-    where: { freelancerId: session.user.id },
-    include: { job: true },
-    orderBy: { updatedAt: "desc" },
-  });
+  const contractsCollection = await getCollection<Contract>("contracts");
+  const jobsCollection = await getCollection<Job>("jobs");
+  const proposalsCollection = await getCollection<Proposal>("bids");
+
+  const userId = new ObjectId(session.user.id);
+  const contracts = await contractsCollection
+    .find({ freelancerId: userId })
+    .sort({ updatedAt: -1 })
+    .toArray();
+
+  // Fetch all jobs for these contracts
+  const contractsWithJobs = await Promise.all(
+    contracts.map(async (contract) => {
+      const job = await jobsCollection.findOne({ _id: contract.jobId });
+      return { ...contract, job };
+    }),
+  );
 
   // Past proposals
-  const proposals = await prisma.proposal.findMany({
-    where: { freelancerId: session.user.id },
-    include: { job: true },
-    orderBy: { createdAt: "desc" },
-    take: 10,
-  });
+  const proposals = await proposalsCollection
+    .find({ freelancerId: userId })
+    .sort({ createdAt: -1 })
+    .limit(10)
+    .toArray();
 
-  const activeContracts = contracts.filter((c) => c.status === "ACTIVE");
-  const completedContracts = contracts.filter((c) => c.status === "COMPLETED");
+  // Fetch all jobs for these proposals
+  const proposalsWithJobs = await Promise.all(
+    proposals.map(async (proposal) => {
+      const job = await jobsCollection.findOne({ _id: proposal.jobId });
+      return { ...proposal, job };
+    }),
+  );
+
+  const activeContracts = contractsWithJobs.filter(
+    (c) => c.status === "ACTIVE",
+  );
+  const completedContracts = contractsWithJobs.filter(
+    (c) => c.status === "COMPLETED",
+  );
 
   return (
     <div className="space-y-8 animate-fade-in">
@@ -65,24 +90,24 @@ export default async function ProjectsPage() {
         ) : (
           <div className="space-y-4">
             {activeContracts.map((contract) => {
-              const milestones = (contract.milestones || []) as Array<{
-                id: string;
-                title: string;
-                description: string;
-                amount: number;
-                status: string;
-                deliverableUrl: string | null;
-              }>;
+              const contractWithJob = contract as Contract & {
+                job: Job | null;
+              };
+              const milestones = (contractWithJob.milestones ||
+                []) as Milestone[];
 
               return (
-                <div key={contract.id} className="glass-card p-6">
+                <div
+                  key={contractWithJob._id?.toString()}
+                  className="glass-card p-6"
+                >
                   <div className="flex items-start justify-between mb-4">
                     <div>
                       <h3 className="text-base font-semibold text-white">
-                        {contract.job.title}
+                        {contractWithJob.job?.title}
                       </h3>
                       <p className="text-sm text-zinc-400 mt-0.5">
-                        Total: {formatCurrency(contract.totalAmount)}
+                        Total: {formatCurrency(contractWithJob.totalAmount)}
                       </p>
                     </div>
                     <span className="px-2.5 py-1 rounded-md bg-emerald-500/10 border border-emerald-500/20 text-xs font-medium text-emerald-400">
@@ -145,9 +170,7 @@ export default async function ProjectsPage() {
         {proposals.length === 0 ? (
           <div className="glass-card p-8 text-center">
             <FileUp className="w-8 h-8 text-zinc-700 mx-auto mb-2" />
-            <p className="text-sm text-zinc-500">
-              No proposals submitted yet.
-            </p>
+            <p className="text-sm text-zinc-500">No proposals submitted yet.</p>
           </div>
         ) : (
           <div className="glass-card overflow-hidden">
@@ -169,16 +192,16 @@ export default async function ProjectsPage() {
                 </tr>
               </thead>
               <tbody>
-                {proposals.map((p) => (
+                {proposalsWithJobs.map((p) => (
                   <tr
-                    key={p.id}
+                    key={p._id?.toString()}
                     className="border-b border-zinc-800/50 hover:bg-zinc-900/50 transition-colors"
                   >
                     <td className="p-4 text-zinc-200 truncate max-w-[200px]">
-                      {p.job.title}
+                      {p.job?.title}
                     </td>
                     <td className="p-4 text-zinc-300">
-                      {formatCurrency(p.bidAmount)}
+                      {formatCurrency(p.quotedPrice)}
                     </td>
                     <td className="p-4">
                       <span
