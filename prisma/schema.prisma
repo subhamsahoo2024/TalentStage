@@ -1,0 +1,117 @@
+// ==============================================
+// TalentStage — Prisma Schema (MongoDB)
+// ==============================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+// ---------- User & Authentication ----------
+
+model User {
+  id             String   @id @default(auto()) @map("_id") @db.ObjectId
+  email          String   @unique
+  hashedPassword String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  profile Profile?
+}
+
+// ---------- Profile ----------
+
+model Profile {
+  id                    String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId                String   @unique @db.ObjectId
+  user                  User     @relation(fields: [userId], references: [id])
+  fullName              String
+  roleSelection         String   // FREELANCER | CLIENT | BOTH
+  bio                   String?
+  hourlyRate            Float?
+  skills                String[]
+  verifiedSkills        String[]
+  avatarUrl             String?
+  isPro                 Boolean  @default(false)
+  walletBalance         Float    @default(0)
+  bookmarkedFreelancers String[] @db.ObjectId
+  onboardingComplete    Boolean  @default(false)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+}
+
+// ---------- Job / Project ----------
+
+model Job {
+  id             String   @id @default(auto()) @map("_id") @db.ObjectId
+  clientId       String   @db.ObjectId
+  title          String
+  description    String
+  skillsRequired String[]
+  budgetMin      Float
+  budgetMax      Float
+  timelineDays   Int
+  status         String   @default("OPEN") // OPEN | IN_PROGRESS | CLOSED
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  proposals Proposal[]
+  contracts Contract[]
+}
+
+// ---------- Proposal ----------
+
+model Proposal {
+  id            String   @id @default(auto()) @map("_id") @db.ObjectId
+  jobId         String   @db.ObjectId
+  job           Job      @relation(fields: [jobId], references: [id])
+  freelancerId  String   @db.ObjectId
+  coverLetter   String
+  bidAmount     Float
+  estimatedDays Int
+  status        String   @default("PENDING") // PENDING | ACCEPTED | REJECTED
+  aiScores      Json?    // { relevance, clarity, valueForMoney, summary }
+  createdAt     DateTime @default(now())
+}
+
+// ---------- Contract ----------
+
+model Contract {
+  id           String   @id @default(auto()) @map("_id") @db.ObjectId
+  jobId        String   @db.ObjectId
+  job          Job      @relation(fields: [jobId], references: [id])
+  clientId     String   @db.ObjectId
+  freelancerId String   @db.ObjectId
+  totalAmount  Float
+  status       String   @default("PENDING") // PENDING | ACTIVE | COMPLETED | CANCELLED
+  milestones   Json[]   // Array of Milestone objects
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+// ---------- Conversation ----------
+
+model Conversation {
+  id             String   @id @default(auto()) @map("_id") @db.ObjectId
+  participantIds String[] @db.ObjectId
+  lastMessage    String?
+  lastMessageAt  DateTime?
+  createdAt      DateTime @default(now())
+
+  messages Message[]
+}
+
+// ---------- Message ----------
+
+model Message {
+  id             String       @id @default(auto()) @map("_id") @db.ObjectId
+  conversationId String       @db.ObjectId
+  conversation   Conversation @relation(fields: [conversationId], references: [id])
+  senderId       String       @db.ObjectId
+  content        String
+  createdAt      DateTime     @default(now())
+}
